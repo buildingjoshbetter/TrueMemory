@@ -97,13 +97,22 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(core, "register_spawned_pid", lambda pid: None)
     spawned: list[list[str]] = []
     worker = types.SimpleNamespace(pid=_dead_pid())
-    monkeypatch.setattr(completion.subprocess, "Popen", lambda command, **kwargs: spawned.append(list(command)) or worker)
+    # Only completion's launches are recorded; subprocess.Popen itself stays real.
+    monkeypatch.setattr(completion, "subprocess", types.SimpleNamespace(
+        Popen=lambda command, **kwargs: spawned.append(list(command)) or worker,
+        STDOUT=subprocess.STDOUT, DEVNULL=subprocess.DEVNULL))
 
     # The provider is synthetic: extraction is counted, and dedup never calls out.
     import truememory.model_client as model_client
     from truememory.ingest import dedup, extractor, pipeline
     from truememory.ingest.models import LLMConfig, LLMError
     monkeypatch.setattr(model_client, "ensure_server_running", lambda *args, **kwargs: None)
+
+    def no_model_server(*args, **kwargs):
+        # Never reach, or autostart, a shared model server another test left running.
+        raise ConnectionError("synthetic model server is offline")
+
+    monkeypatch.setattr(model_client, "_request_with_autostart", no_model_server)
     monkeypatch.setattr(pipeline, "auto_detect", lambda: LLMConfig(provider="anthropic", model="synthetic",
                                                                    api_key="synthetic"))
 
