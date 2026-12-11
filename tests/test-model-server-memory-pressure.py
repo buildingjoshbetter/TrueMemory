@@ -352,6 +352,10 @@ def test_session_release_returns_one_stage(budgeted):
 def test_short_deadline_bounds_the_bookkeeping_wait(plain, monkeypatch):
     plain._publish_embed_state(ms._EmbedState(model=Model("cpu"), tier="", model_id="model2vec"))
     monkeypatch.setattr(plain, "_build_embed_model", lambda model_id, device: Model(device))
+    # Construction first runs a full gc.collect. Its cost grows with every
+    # object the suite has allocated (about 0.25 s late in a hosted Windows
+    # run), which is not the bookkeeping wait this test bounds.
+    monkeypatch.setattr(plain, "_collect_models", lambda: None)
     held, done = threading.Event(), threading.Event()
 
     def bookkeeping():
