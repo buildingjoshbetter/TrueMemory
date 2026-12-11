@@ -140,8 +140,12 @@ def _open_private(path: Path, flags: int) -> int:
         raise CompletionError("unsafe_file")
     if os.name == "nt" and flags & os.O_CREAT:
         from truememory._windows_private import create_private_file
+        # Private birth accepts two creation modes. An append open is born
+        # exclusive and write-only (a new file is empty, so writing at 0 is
+        # appending) and reopens an existing file below with O_APPEND.
+        birth = os.O_CREAT | os.O_EXCL | os.O_WRONLY if flags & os.O_APPEND else flags
         try:
-            fd = create_private_file(path, flags)
+            fd = create_private_file(path, birth)
         except FileExistsError:
             if flags & os.O_EXCL:
                 raise
@@ -767,6 +771,12 @@ def _source_state(path: Path, fd: int | None = None) -> os.stat_result:
         return info
     fd = os.open(path, _SOURCE_FLAGS)
     try:
+        if os.name == "nt":
+            # Windows has no O_NOFOLLOW and os.open follows links: the file at
+            # the path itself must be the one opened, as ELOOP ensures on POSIX.
+            link, opened = os.lstat(path), os.fstat(fd)
+            if stat.S_ISLNK(link.st_mode) or (link.st_dev, link.st_ino) != (opened.st_dev, opened.st_ino):
+                raise CompletionError("source_link")
         return _source_state(path, fd)
     finally:
         os.close(fd)

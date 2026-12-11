@@ -125,6 +125,59 @@ def _guard_real_home(event: str, args: tuple) -> None:
             raise PermissionError(f"Test isolation: {event} on {path} is inside the real home")
 
 
+def _create_files_as_the_token_user() -> None:
+    """Give new files the owner a normal Windows user's files have.
+
+    Hosted Windows runners run elevated, and an elevated token's default owner
+    is BUILTIN\\Administrators. TrueMemory reads only transcripts owned by the
+    current user, so it rejected every fixture the suite wrote there. A
+    non-elevated user's files are owned by that user; set the same default
+    owner on this process token. Child processes copy the token. The product
+    ownership check is unchanged.
+    """
+    if os.name != "nt":
+        return
+    import ctypes
+    from ctypes import wintypes
+
+    advapi = ctypes.WinDLL("advapi32", use_last_error=True)
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.GetCurrentProcess.restype = wintypes.HANDLE
+    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+    advapi.OpenProcessToken.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE)]
+    advapi.OpenProcessToken.restype = wintypes.BOOL
+    advapi.GetTokenInformation.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p,
+                                           wintypes.DWORD, ctypes.POINTER(wintypes.DWORD)]
+    advapi.GetTokenInformation.restype = wintypes.BOOL
+    advapi.SetTokenInformation.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+    advapi.SetTokenInformation.restype = wintypes.BOOL
+    advapi.EqualSid.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    advapi.EqualSid.restype = wintypes.BOOL
+    token_query, token_adjust_default, token_user, token_owner = 0x0008, 0x0080, 1, 4
+    token = wintypes.HANDLE()
+    if not advapi.OpenProcessToken(kernel.GetCurrentProcess(), token_query | token_adjust_default,
+                                   ctypes.byref(token)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        def query(kind: int) -> ctypes.Array:
+            needed = wintypes.DWORD()
+            advapi.GetTokenInformation(token, kind, None, 0, ctypes.byref(needed))
+            buffer = ctypes.create_string_buffer(needed.value)
+            if not advapi.GetTokenInformation(token, kind, buffer, needed.value, ctypes.byref(needed)):
+                raise ctypes.WinError(ctypes.get_last_error())
+            return buffer
+
+        user, owner = query(token_user), query(token_owner)
+        user_sid = ctypes.c_void_p.from_buffer(user)
+        if advapi.EqualSid(user_sid, ctypes.c_void_p.from_buffer(owner)):
+            return
+        if not advapi.SetTokenInformation(token, token_owner, ctypes.byref(user_sid), ctypes.sizeof(user_sid)):
+            raise ctypes.WinError(ctypes.get_last_error())
+    finally:
+        kernel.CloseHandle(token)
+
+
+_create_files_as_the_token_user()
 _ISOLATION = _establish_test_home()
 TEST_HOME = _ISOLATION.home
 

@@ -456,15 +456,21 @@ class Store:
                 other = Store(self.root, self.user, self.db, session)
                 if other.key != entry.name:
                     continue
+                finished = False
                 with _lock(other.capture_lock, 0.25) as held:
                     if held:
                         state = other.state()
                         other.release(state)
-                        if other.idle(state) and other.state_path.stat().st_mtime < time.time() - 3600:
+                        finished = other.idle(state) and other.state_path.stat().st_mtime < time.time() - 3600
+                        if finished:
                             # A finished session's residual state is not evidence anyone reads.
-                            other.remove()
+                            # Windows cannot delete a file this process holds open.
+                            other.remove(keep=other.capture_lock.name if os.name == "nt" else None)
                         else:
                             other.save(state, quota_held=True)
+                if finished and os.name == "nt":
+                    # The capture lock is closed now; the held quota.lock still keeps captures out.
+                    other.remove()
             except (OSError, ValueError):
                 continue
 
@@ -477,8 +483,10 @@ class Store:
                 and not (worker.get("state") in {"reserved", "running"}
                          and (_alive(worker.get("child")) or _alive(worker.get("launcher")))))
 
-    def remove(self) -> None:
+    def remove(self, *, keep: str | None = None) -> None:
         for entry in os.scandir(self.path):
+            if entry.name == keep:
+                continue
             with contextlib.suppress(FileNotFoundError):
                 os.unlink(entry.path)
         with contextlib.suppress(OSError):
