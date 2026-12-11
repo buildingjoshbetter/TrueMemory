@@ -771,6 +771,12 @@ def _source_state(path: Path, fd: int | None = None) -> os.stat_result:
         return info
     fd = os.open(path, _SOURCE_FLAGS)
     try:
+        if os.name == "nt":
+            # Windows has no O_NOFOLLOW and os.open follows links: the file at
+            # the path itself must be the one opened, as ELOOP ensures on POSIX.
+            link, opened = os.lstat(path), os.fstat(fd)
+            if stat.S_ISLNK(link.st_mode) or (link.st_dev, link.st_ino) != (opened.st_dev, opened.st_ino):
+                raise CompletionError("source_link")
         return _source_state(path, fd)
     finally:
         os.close(fd)
