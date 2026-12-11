@@ -267,12 +267,12 @@ class RebuildKeepsDatabaseAvailable(unittest.TestCase):
     @unittest.skipIf(sys.platform == "win32", "SIGKILL is unavailable on Windows")
     def test_killed_worker_reports_interrupted_and_retry_recovers(self):
         (result,) = run_scenario("""
-            import signal, subprocess
+            import subprocess
             seed(40)
             code = PRELUDE_SOURCE + "\\nstub_models(delay=0.2)\\nswitch('edge', join=False)\\nprint('started', flush=True)\\ntime.sleep(60)\\n"
             child = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True)
             child.stdout.readline(); time.sleep(1.0)
-            os.kill(child.pid, signal.SIGKILL); child.wait()
+            child.kill(); child.wait()  # SIGKILL on POSIX, TerminateProcess on Windows
             before = state()
             from truememory.tier_switch.manager import RebuildManager
             status = RebuildManager().get_status(1)["status"]
@@ -2072,12 +2072,12 @@ class FailedSwitchRecovery(unittest.TestCase):
         # ("Policy projection requires an explicit same-space public target"),
         # so the store looked stuck on a failed switch.
         (result,) = run_scenario("""
-            import signal, subprocess
+            import subprocess
             seed(40)
             code = PRELUDE_SOURCE + "\\nstub_models(delay=0.2)\\nswitch('edge', join=False)\\nprint('started', flush=True)\\ntime.sleep(60)\\n"
             child = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True)
             child.stdout.readline(); time.sleep(1.0)
-            os.kill(child.pid, signal.SIGKILL); child.wait()
+            child.kill(); child.wait()  # SIGKILL on POSIX, TerminateProcess on Windows
             stub_models()
             retried = switch("edge")["outcome"]
             stub_models(rerankers_available=lambda name: "gte-reranker" not in name)

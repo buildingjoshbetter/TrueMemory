@@ -232,6 +232,7 @@ class InertCompletionControls(unittest.TestCase):
                     patch.object(COMPLETION.os, "scandir", return_value=contextlib.nullcontext(iter([entry]))), \
                     patch.object(COMPLETION, "_read_cursor", return_value=""), patch.object(COMPLETION, "_write_cursor"), \
                     patch.object(COMPLETION, "_open_private", return_value=41), \
+                    patch.object(COMPLETION, "_open_pointer", return_value=41), \
                     patch.object(COMPLETION.os, "fdopen", side_effect=lambda *args: contextlib.nullcontext(handle)), \
                     patch.object(COMPLETION.os, "fstat", return_value=info), \
                     patch.object(COMPLETION.os, "lstat", return_value=info), \
