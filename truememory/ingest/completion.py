@@ -140,8 +140,12 @@ def _open_private(path: Path, flags: int) -> int:
         raise CompletionError("unsafe_file")
     if os.name == "nt" and flags & os.O_CREAT:
         from truememory._windows_private import create_private_file
+        # Private birth accepts two creation modes. An append open is born
+        # exclusive and write-only (a new file is empty, so writing at 0 is
+        # appending) and reopens an existing file below with O_APPEND.
+        birth = os.O_CREAT | os.O_EXCL | os.O_WRONLY if flags & os.O_APPEND else flags
         try:
-            fd = create_private_file(path, flags)
+            fd = create_private_file(path, birth)
         except FileExistsError:
             if flags & os.O_EXCL:
                 raise
