@@ -455,30 +455,44 @@ def wal_stress(directory: str, *, processes: int = 4, seconds: float = 8.0, mode
 
 
 class GuardedCheckpointStress(unittest.TestCase):
+    def stress(self, check, floors: dict, *, seconds: float, **options) -> dict:
+        # A slow host (hosted Windows: 60 and 160 commits where the floors
+        # are 100 and 1000) commits too little to stress anything. Run longer
+        # until the floors are met instead of lowering them; every run must
+        # hold the invariants.
+        for duration in (seconds, seconds * 4, seconds * 12):
+            with tempfile.TemporaryDirectory() as directory:
+                result = wal_stress(directory, seconds=duration, **options)
+            check(result)
+            if all(result[key] > floor for key, floor in floors.items()):
+                break
+        for key, floor in floors.items():
+            self.assertGreater(result[key], floor, key)
+        return result
+
     def test_guarded_writers_and_checkpoints_keep_the_database_intact(self):
         # A regression smoke test on any SQLite: with the guard forced on, every
         # checkpoint runs under the write lock, nothing is lost or corrupted.
         # Run unguarded (mode="plain") on SQLite 3.47.1 it found nothing either
         # in our measurements: the race needs schedule fuzzing to hit.
-        with tempfile.TemporaryDirectory() as directory:
-            result = wal_stress(directory)
-        self.assertEqual((result["integrity"], result["problems"], result["lost"]), ("ok", [], {}))
-        self.assertEqual(result["autocheckpoint"], {0})
-        self.assertGreater(result["commits"], 100)
-        self.assertGreater(result["checkpoints"], 20)
+        def check(result: dict) -> None:
+            self.assertEqual((result["integrity"], result["problems"], result["lost"]), ("ok", [], {}))
+            self.assertEqual(result["autocheckpoint"], {0})
+
+        self.stress(check, {"commits": 100, "checkpoints": 20}, seconds=8.0)
 
     def test_saturated_writers_keep_the_guarded_wal_bounded(self):
         # Review v5 L-v5-7: with checkpoints at most once a second, saturated
         # writers grew the guarded WAL to 237-336 MiB (441 MiB here on 3.47.1).
-        with tempfile.TemporaryDirectory() as directory:
-            result = wal_stress(directory, seconds=5.0, mode="saturate")
-        self.assertEqual((result["integrity"], result["problems"], result["lost"]), ("ok", [], {}))
-        self.assertGreater(result["commits"], 1000)
-        self.assertLess(result["max_wal_bytes"], 32 * 1024 * 1024)
-        # Round v8 (review v6 L-v6-3): one writer could starve past its busy
-        # timeout (2 s here). Foreground writes retry it, so none fails.
-        self.assertEqual(result["failed_writes"], 0, result)
-        self.assertLess(result["longest_write"], writer.FOREGROUND_BUSY_RETRY_SECONDS, result)
+        def check(result: dict) -> None:
+            self.assertEqual((result["integrity"], result["problems"], result["lost"]), ("ok", [], {}))
+            self.assertLess(result["max_wal_bytes"], 32 * 1024 * 1024)
+            # Round v8 (review v6 L-v6-3): one writer could starve past its busy
+            # timeout (2 s here). Foreground writes retry it, so none fails.
+            self.assertEqual(result["failed_writes"], 0, result)
+            self.assertLess(result["longest_write"], writer.FOREGROUND_BUSY_RETRY_SECONDS, result)
+
+        self.stress(check, {"commits": 1000}, seconds=5.0, mode="saturate")
 
 
 if __name__ == "__main__":
