@@ -1031,14 +1031,31 @@ def _search_operation(*, reranker_id: str | None = None) -> Iterator[tuple[Memor
 
 
 def _parallel_search(queries, user_id, internal_limit, llm_fn, output_limit, *,
-                     memory: Memory | None = None, operation: ServingOperation | None = None):
+                     memory: Memory | None = None, operation: ServingOperation | None = None,
+                     timeout: float | None = None):
     """Run multiple agentic searches in parallel, merge and deduplicate."""
+    if not queries:
+        return []
     if operation is None:
         with _search_operation() as (memory, operation):
             return _parallel_search(queries, user_id, internal_limit, llm_fn, output_limit,
-                                    memory=memory, operation=operation)
+                                    memory=memory, operation=operation, timeout=timeout)
     if memory is None:
         raise ValueError("Parallel serving requires its admitted Memory instance")
+    if timeout is None:
+        query_timeout = 60.0
+        try:
+            from truememory import reranker as _reranker_mod
+
+            loaded = getattr(_reranker_mod, "_model", None)
+            inner = getattr(loaded, "model", loaded)
+            dev = getattr(inner, "device", None)
+            if dev is not None and str(dev).lower().startswith("cpu"):
+                query_timeout = 180.0
+        except Exception:
+            pass
+    else:
+        query_timeout = timeout
     db_path = memory._engine.db_path
     opening_lock = threading.Lock()
 
@@ -1058,6 +1075,7 @@ def _parallel_search(queries, user_id, internal_limit, llm_fn, output_limit, *,
     reservations = []
     merged = []
     seen_ids = set()
+    failed_queries: list[dict[str, object]] = []
     try:
         with ThreadPoolExecutor(max_workers=min(len(queries), 5)) as pool:
             futures = []
@@ -1065,9 +1083,9 @@ def _parallel_search(queries, user_id, internal_limit, llm_fn, output_limit, *,
                 child = operation.fork_child()
                 reservations.append(child)
                 futures.append(pool.submit(_run_query, q, child))
-            for f in futures:
+            for q, f in zip(queries, futures):
                 try:
-                    for r in f.result(timeout=60):
+                    for r in f.result(timeout=query_timeout):
                         rid = r.get("id")
                         if rid not in seen_ids:
                             merged.append(r)
@@ -1075,12 +1093,21 @@ def _parallel_search(queries, user_id, internal_limit, llm_fn, output_limit, *,
                 except Exception as e:
                     from truememory.tier_switch.runtime import raise_if_serving_rejection
                     raise_if_serving_rejection(e)
-                    log.debug("parallel search query failed: %s", e)
+                    err_text = f"{type(e).__name__}: {e}" if str(e) else type(e).__name__
+                    is_timeout = isinstance(e, TimeoutError)
+                    failed_queries.append({"query": q, "error": err_text, "is_timeout": is_timeout})
+                    log.warning("parallel search query %r failed: %s", q, err_text)
     finally:
         # Executor shutdown has joined running children before releasing any
         # reservation whose task was never submitted or admitted.
         for child in reservations:
             child.close()
+
+    if len(failed_queries) == len(queries) and all(item["is_timeout"] for item in failed_queries):
+        details = "; ".join(f"{item['query']!r}: {item['error']}" for item in failed_queries)
+        raise RuntimeError(
+            f"All {len(queries)} parallel search queries timed out after {query_timeout:.0f}s ({details})"
+        )
 
     merged.sort(key=lambda x: -x.get("score", 0))
     return merged[:output_limit]
