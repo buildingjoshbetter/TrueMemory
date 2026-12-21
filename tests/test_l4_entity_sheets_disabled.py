@@ -44,11 +44,11 @@ def _seed_messages(tmp_path):
          "sender": "alice", "recipient": "bob",
          "timestamp": "2026-02-01T10:00:00Z", "category": "session_2",
          "modality": "conversation"},
-        {"content": "I accepted the offer. Moving to Austin.",
+        {"content": "I accepted the offer. Moving to Denver.",
          "sender": "alice", "recipient": "bob",
          "timestamp": "2026-02-15T10:00:00Z", "category": "session_2",
          "modality": "conversation"},
-        {"content": "Austin is hot but I love it here.",
+        {"content": "Denver is cold but I love it here.",
          "sender": "alice", "recipient": "bob",
          "timestamp": "2026-03-01T10:00:00Z", "category": "session_3",
          "modality": "conversation"},
@@ -141,7 +141,7 @@ def test_startup_migration_purges_legacy_rows(tmp_path, monkeypatch):
     conn.execute(
         "INSERT INTO summaries (entity, period, start_date, end_date, summary, message_ids) "
         "VALUES ('alice', 'entity_profile', '2026-01-01', '2026-03-01', "
-        "'Entity Profile: alice. Lives in Boston, moved to Austin.', '[1,2,3,4,5]')"
+        "'Entity Profile: alice. Lives in Boston, moved to Denver.', '[1,2,3,4,5]')"
     )
     conn.commit()
     conn.close()
@@ -283,7 +283,10 @@ def test_migration_idempotent_across_opens(tmp_path, monkeypatch, caplog):
 
     # First open: should purge.
     with caplog.at_level(logging.INFO):
-        eng1 = TrueMemoryEngine(db_path).open(rebuild_vectors=False)
+        eng1 = TrueMemoryEngine(db_path)
+        eng1._has_consolidation = False
+        eng1._has_style_vec = False
+        eng1.open(rebuild_vectors=False)
         eng1.close()
     first_text = caplog.text
     assert "purged 4" in first_text
@@ -302,7 +305,10 @@ def test_migration_idempotent_across_opens(tmp_path, monkeypatch, caplog):
     # Second open: must NOT re-emit the purge log.
     caplog.clear()
     with caplog.at_level(logging.INFO):
-        eng2 = TrueMemoryEngine(db_path).open(rebuild_vectors=False)
+        eng2 = TrueMemoryEngine(db_path)
+        eng2._has_consolidation = False
+        eng2._has_style_vec = False
+        eng2.open(rebuild_vectors=False)
         eng2.close()
     assert "MEMORIST-L4 migration: purged" not in caplog.text, (
         f"Idempotent open should skip the migration log; got: {caplog.text!r}"

@@ -101,13 +101,13 @@ def test_non_directive_dedup_still_works():
     memory = _make_memory([
         {
             "id": 5,
-            "content": "Josh lives in Austin TX",
+            "content": "Sam lives in Denver CO",
             "score": 0.96,
             "directive": False,
         },
     ])
     decision = check_duplicate(
-        "Josh lives in Austin TX",
+        "Sam lives in Denver CO",
         memory,
     )
     assert decision.action == DedupAction.SKIP, (
@@ -120,12 +120,12 @@ def test_no_directive_field_defaults_false():
     memory = _make_memory([
         {
             "id": 99,
-            "content": "Josh likes coffee",
+            "content": "Riley likes coffee",
             "score": 0.95,
             # No 'directive' key — should default to False (not filtered)
         },
     ])
-    decision = check_duplicate("Josh likes coffee", memory)
+    decision = check_duplicate("Riley likes coffee", memory)
     assert decision.action == DedupAction.SKIP, (
         f"Expected SKIP for near-exact match without directive key, got {decision.action}"
     )

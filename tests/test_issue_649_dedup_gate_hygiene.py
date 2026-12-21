@@ -58,7 +58,7 @@ def test_gate_and_dedup_share_one_marker_source():
 
 @pytest.mark.parametrize("correction", [
     "Correction: I use bun now, not npm",
-    "That's incorrect — I live in Austin",
+    "That's incorrect — I live in Denver",
     "actually I switched to Postgres",
     "no longer at the old company",
 ])
@@ -106,7 +106,7 @@ def test_high_similarity_correction_not_skipped_by_markers():
         },
     ])
     decision = check_duplicate(
-        "Correction: user moved to Austin",
+        "Correction: user moved to Denver",
         memory,
     )
     assert decision.action != DedupAction.SKIP

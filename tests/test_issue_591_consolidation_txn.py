@@ -64,7 +64,7 @@ def _seed_structured_facts(conn):
          "bob", "carol", "2026-01-10T10:00:00Z", "session", "conversation"),
         ("We hired Dave as a senior engineer last month.",
          "alice", "bob", "2026-02-05T10:00:00Z", "session", "conversation"),
-        ("Our office is in downtown Austin near the river.",
+        ("Our office is in downtown Denver near the river.",
          "alice", "bob", "2026-01-20T10:00:00Z", "session", "conversation"),
         ("The company headquarters is in San Francisco.",
          "carol", "dave", "2026-03-01T10:00:00Z", "session", "conversation"),

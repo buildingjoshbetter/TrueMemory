@@ -7,6 +7,7 @@ deprecation warnings, and search_personality vector scoring.
 """
 from __future__ import annotations
 
+import re
 import math
 import sqlite3
 import warnings
@@ -182,7 +183,7 @@ class TestBuildEntityStyleVectors:
 
 class TestIncrementalUpdate:
     def test_incremental_converges(self):
-        """Add messages one at a time, verify vector converges toward batch-built vector."""
+        """Incremental accumulation must equal the batch mean within float64 tolerance."""
         conn = _make_test_db()
         messages = [
             "I love hiking in the mountains",
@@ -205,10 +206,9 @@ class TestIncrementalUpdate:
         inc_vec = get_entity_style_vector(conn2, "alice")
 
         assert inc_vec is not None
-        # Cosine should be reasonably high (incremental weighted average
-        # differs slightly from batch mean-pool due to normalization order)
-        sim = cosine_similarity(batch_vec, inc_vec)
-        assert sim > 0.8, f"Expected cosine > 0.8, got {sim}"
+        assert len(inc_vec) == len(batch_vec) == DIM
+        assert all(math.isclose(expected, actual, abs_tol=1e-12, rel_tol=1e-12)
+                   for expected, actual in zip(batch_vec, inc_vec))
 
         conn.close()
         conn2.close()
@@ -263,28 +263,42 @@ class TestForgetClearsVector:
 
 
 # ---------------------------------------------------------------------------
-# o. Josh-specific keywords removed
+# o. Personal keywords removed
 # ---------------------------------------------------------------------------
 
-class TestJoshKeywordsRemoved:
-    def test_no_josh_keywords_in_personality(self):
-        """Verify Josh-specific tokens are NOT in any keyword cluster."""
+# Tokens from an earlier personal keyword list, kept as SHA-256 digests so the
+# regression check does not republish them.
+_REMOVED_KEYWORD_DIGESTS = {
+    "40903c59d19feef1d67c455499304c194ebdec82df78790c3ceaac92bd1d84be",
+    "54b6ca6e5c7e0eb7e2e0cfdda988cb822dcbb539661d3359c1ac12398061d267",
+    "660f2dd5a2e102002a444e862b511ac51a4dc6636a46edba79d62037c738b9f2",
+    "7e099f39b84ea79559b3e85ea046804e63725fd1f46b37f281276aae20f86dc3",
+}
+_REMOVED_ACTIVITY_DIGESTS = {
+    "d0efb398111efa882bd8a93b4672c1bc65f3324a0ab0f2de7d00caf3d1f52b28",
+    "2344f08e51026cf9ab687357a588e941f1a861cfed58272911c2288a7ab1f52b",
+    "3f524cdc07a11d7c6220bdb049fe8dd41b27483c96cc59b581e022d547290d69",
+}
+
+
+def _digest(token):
+    import hashlib
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+class TestPersonalKeywordsRemoved:
+    def test_no_personal_keywords_in_personality(self):
+        """Verify removed personal tokens are NOT set literal entries in personality.py."""
         import truememory.personality as p
         source_code = open(p.__file__).read()
+        literals = {m.lower() for m in re.findall(r'"([^"\\\n]{1,40})"', source_code)}
+        found = {_digest(t) for t in literals} & _REMOVED_KEYWORD_DIGESTS
+        assert not found, f"{len(found)} removed personal token(s) still found in personality.py"
 
-        josh_tokens = ["clickhouse", "biscuit", "corgi", "lily"]
-
-        # Check that none appear as set literal entries
-        for token in josh_tokens:
-            assert f'"{token}"' not in source_code, \
-                f'Josh-specific token "{token}" still found in personality.py'
-
-    def test_f1_acl_removed_from_activities(self):
-        """f1 and acl removed from _ACTIVITY_KEYWORDS."""
+    def test_removed_activities_stay_out_of_activity_keywords(self):
+        """Removed personal activity tokens stay out of _ACTIVITY_KEYWORDS."""
         from truememory.personality import _ACTIVITY_KEYWORDS
-        assert "f1" not in _ACTIVITY_KEYWORDS
-        assert "acl" not in _ACTIVITY_KEYWORDS
-        assert "formula 1" not in _ACTIVITY_KEYWORDS
+        assert not {_digest(t) for t in _ACTIVITY_KEYWORDS} & _REMOVED_ACTIVITY_DIGESTS
 
 
 # ---------------------------------------------------------------------------

@@ -65,7 +65,7 @@ LONG_FACTUAL = (
     "to increase our annual recurring revenue by $12M within the first year. "
     "The integration plan includes merging their cloud infrastructure with ours "
     "over the next quarter, consolidating three data centers into our primary "
-    "facility in Austin, and cross-training both engineering teams on the "
+    "facility in Denver, and cross-training both engineering teams on the "
     "combined platform. CEO Jane Smith will lead the integration effort."
 )
 

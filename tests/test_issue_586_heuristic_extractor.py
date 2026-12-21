@@ -51,13 +51,13 @@ def test_assistant_personal_statement_ignored():
 def test_extract_user_lines_helper():
     """_extract_user_lines keeps only User: blocks."""
     transcript = (
-        "User: Hello, I'm Josh.\n\n"
+        "User: Hello, I'm Riley.\n\n"
         "Assistant: Nice to meet you!\n\n"
-        "User: I live in Austin."
+        "User: I live in Denver."
     )
     result = _extract_user_lines(transcript)
-    assert "Josh" in result
-    assert "Austin" in result
+    assert "Riley" in result
+    assert "Denver" in result
     assert "Nice to meet you" not in result
 
 

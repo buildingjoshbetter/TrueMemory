@@ -21,6 +21,7 @@ from __future__ import annotations
 
 
 import sqlite3
+import threading
 
 from truememory.storage import (
     create_db,
@@ -105,8 +106,8 @@ class TestDirectiveSubBudget:
             })
         # A regular memory that the recall pipeline should still inject.
         insert_message(conn, {
-            "content": "the user lives in Austin Texas",
-            "sender": "josh",
+            "content": "the user lives in Denver Colorado",
+            "sender": "riley",
             "category": "fact",
             "directive": False,
         })
@@ -207,7 +208,7 @@ class TestDirectiveDedup:
 
         m = Memory(path=str(tmp_path / "client2.db"))
         try:
-            m.add("always run the linter", user_id="josh", directive=True)
+            m.add("always run the linter", user_id="riley", directive=True)
             r = m.add("always run the linter", user_id="sam", directive=True)
             # Different sender scope -> not a duplicate.
             assert r.get("deduplicated") is not True
@@ -230,12 +231,12 @@ class TestDirectiveNullHandling:
         conn.execute(
             "INSERT INTO messages (content, sender, timestamp, directive) "
             "VALUES (?, ?, ?, NULL)",
-            ("a null-directive fact", "josh", "2026-01-01T00:00:00"),
+            ("a null-directive fact", "riley", "2026-01-01T00:00:00"),
         )
         conn.execute(
             "INSERT INTO messages (content, sender, timestamp, directive) "
             "VALUES (?, ?, ?, 1)",
-            ("a real directive", "josh", "2026-01-02T00:00:00"),
+            ("a real directive", "riley", "2026-01-02T00:00:00"),
         )
         conn.commit()
 
@@ -263,6 +264,7 @@ class _MemoryStub:
 class _EngineStub:
     def __init__(self, conn: sqlite3.Connection):
         self.conn = conn
+        self._write_lock = threading.RLock()  # The hook reads under the engine's connection lock.
 
     def _ensure_connection(self) -> None:
         pass

@@ -44,7 +44,7 @@ def test_relative_score_does_not_drop_keyword_overlap_nonduplicate():
     memory = _make_memory([
         {
             "id": 1,
-            "content": "User lives in Austin",
+            "content": "User lives in Denver",
             # In FTS-only mode the top hit is pinned to 1.0 regardless of
             # true similarity — sharing the keyword "user" is enough.
             "score": 1.0,
@@ -93,14 +93,14 @@ def test_cosine_space_near_duplicate_is_skipped():
     memory = _make_memory([
         {
             "id": 2,
-            "content": "User lives in Austin, Texas",
+            "content": "User lives in Denver, Colorado",
             "score": 0.97,
             "score_space": "cosine",
             "directive": False,
         },
     ])
     decision = check_duplicate(
-        "User resides in Austin TX",
+        "User resides in Denver CO",
         memory,
         config=None,
     )
@@ -116,14 +116,14 @@ def test_missing_score_space_defaults_to_cosine_back_compat():
     memory = _make_memory([
         {
             "id": 3,
-            "content": "User lives in Austin, Texas",
+            "content": "User lives in Denver, Colorado",
             "score": 0.97,
             # no score_space key
             "directive": False,
         },
     ])
     decision = check_duplicate(
-        "User resides in Austin TX",
+        "User resides in Denver CO",
         memory,
         config=None,
     )
@@ -158,7 +158,7 @@ def test_novelty_check_word_overlap_helper():
     # Identical -> 1.0
     assert _word_overlap("user likes dogs", "user likes dogs") == 1.0
     # One shared keyword out of many -> well below the 0.85 cutoff
-    assert _word_overlap("user works at a startup", "user lives in austin") < 0.85
+    assert _word_overlap("user works at a startup", "user lives in denver") < 0.85
     # Empty -> 0.0
     assert _word_overlap("", "") == 0.0
 
@@ -168,9 +168,9 @@ def test_novelty_relative_one_keyword_overlap_not_dropped():
     only one shared keyword must NOT be treated as a duplicate."""
     from truememory.ingest.hooks.user_prompt_submit import _word_overlap
 
-    prompt = "User just adopted a golden retriever puppy named Biscuit"
+    prompt = "User just adopted a golden retriever puppy named Pepper"
     hit = {
-        "content": "User lives in Austin",
+        "content": "User lives in Denver",
         "score": 1.0,
         "score_space": "relative",
     }

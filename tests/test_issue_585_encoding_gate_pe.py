@@ -222,7 +222,7 @@ def test_is_contradiction_function():
     from truememory.ingest.encoding_gate import _is_contradiction
 
     # Should be True
-    assert _is_contradiction("Actually, I live in Austin", "personal") is True
+    assert _is_contradiction("Actually, I live in Denver", "personal") is True
     assert _is_contradiction("Correction: wrong email", "general") is True
     assert _is_contradiction("I no longer use npm", "preference") is True
     assert _is_contradiction("It's not X but Y", "personal") is True

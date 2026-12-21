@@ -1,7 +1,7 @@
 [
   {
     "type": "human",
-    "content": "Hey, I'm Alice. I'm working on a new project called Project Alpha — it's a network of sensor nodes that capture camera and audio from around my house. I want to feed the data into my memory system.",
+    "content": "Hey, I'm Alice. I'm working on a new project called Project Alpha \u2014 it's a recipe planner that turns a week of meals into one shopping list. I want to feed my notes into my memory system.",
     "timestamp": "2026-04-05T14:22:01Z"
   },
   {
@@ -9,14 +9,14 @@
     "content": [
       {
         "type": "text",
-        "text": "Nice — Project Alpha sounds like an ambitious physical-world memory capture system. What's your current hardware setup for the sensor nodes?"
+        "text": "Nice \u2014 Project Alpha sounds like a useful planning tool. What does the current setup look like?"
       }
     ],
     "timestamp": "2026-04-05T14:22:08Z"
   },
   {
     "type": "human",
-    "content": "Three nodes so far: office, kitchen, bedroom. Each one has a single-board computer with a 12MP wide-angle camera and an audio HAT. I swapped from the previous camera last week because the field of view was too narrow.",
+    "content": "Three pieces so far: a recipe importer, a meal calendar, and a list builder. The importer parses recipe pages into ingredients. I rewrote it last week because the old parser missed fractions like 1/2 cup.",
     "timestamp": "2026-04-05T14:22:45Z"
   },
   {
@@ -24,14 +24,14 @@
     "content": [
       {
         "type": "text",
-        "text": "That's a solid stack. The wide-angle lens should give you much better coverage than the previous camera. Are the nodes streaming continuously or motion-triggered?"
+        "text": "That's a solid stack. Handling fractions properly should fix most of the quantity bugs. Does the importer run on demand or on a schedule?"
       }
     ],
     "timestamp": "2026-04-05T14:22:58Z"
   },
   {
     "type": "human",
-    "content": "Motion-triggered right now. I'm using a daemon.py that runs lores 320x240 motion detection and kicks into 1280x720 @ 15fps MJPEG when it sees movement. Audio HAT picks up voice too.",
+    "content": "On demand right now. I'm using an importer.py that fetches a page, extracts the ingredient block, and normalizes units to grams when it can. It also merges duplicate items.",
     "timestamp": "2026-04-05T14:23:30Z"
   },
   {
@@ -39,14 +39,14 @@
     "content": [
       {
         "type": "text",
-        "text": "Smart — that's a good bandwidth/quality tradeoff for a low-power board. Where are you storing the captured clips?"
+        "text": "Smart \u2014 normalizing units first makes the merge step much simpler. Where are you storing the recipes?"
       }
     ],
     "timestamp": "2026-04-05T14:23:41Z"
   },
   {
     "type": "human",
-    "content": "On a local storage server with plenty of space. Next step is running the clips through a dedicated inference server.",
+    "content": "In a local SQLite file for now. Next step is adding a small API so the calendar can read from it.",
     "timestamp": "2026-04-05T14:24:15Z"
   },
   {
@@ -54,14 +54,14 @@
     "content": [
       {
         "type": "text",
-        "text": "Got it. A local NAS + dedicated GPU box is the right architecture for this. What model are you running on the GPU side?"
+        "text": "Got it. A local SQLite store plus a thin API is the right architecture for this. What language is the API in?"
       }
     ],
     "timestamp": "2026-04-05T14:24:28Z"
   },
   {
     "type": "human",
-    "content": "Qwen 2.5 7B via Ollama for now. I want to swap to a multimodal model soon for the vision side. Also — correction on what I said earlier: I prefer bun over npm now, I switched last month. All my new projects use bun.",
+    "content": "Python with FastAPI for now. I might move the list builder into the API later. Also \u2014 correction on what I said earlier: I prefer bun over npm now, I switched last month. All my new projects use bun.",
     "timestamp": "2026-04-05T14:25:02Z"
   },
   {
@@ -69,14 +69,14 @@
     "content": [
       {
         "type": "text",
-        "text": "Noted on the bun preference. Qwen 2.5 7B is a solid starting point — for multimodal you might look at Qwen2-VL or LLaVA-Next."
+        "text": "Noted on the bun preference. FastAPI is a solid starting point \u2014 Pydantic models will keep the recipe schema honest."
       }
     ],
     "timestamp": "2026-04-05T14:25:18Z"
   },
   {
     "type": "human",
-    "content": "I decided to use TypeScript for the frontend — I tried JavaScript first but the type safety is worth it for this kind of project. React 18 + Vite + Tauri 2.0.",
+    "content": "I decided to use TypeScript for the frontend \u2014 I tried JavaScript first but the type safety is worth it for this kind of project. React 18 + Vite + Tauri 2.0.",
     "timestamp": "2026-04-05T14:26:01Z"
   },
   {

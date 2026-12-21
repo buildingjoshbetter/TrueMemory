@@ -41,7 +41,7 @@ class TestCacheHit:
         assert _shared.get_recall_cache("", "") == context
 
     def test_cache_returns_exact_context(self, isolated_cache):
-        context = "<truememory-context>\n- Prefers dark mode\n- Lives in Austin\n</truememory-context>"
+        context = "<truememory-context>\n- Prefers dark mode\n- Lives in Denver\n</truememory-context>"
         _shared.set_recall_cache(context, "", "")
         result = _shared.get_recall_cache("", "")
         assert result == context

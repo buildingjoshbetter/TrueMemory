@@ -23,28 +23,28 @@ from truememory.agentic_search import clean_results
 from truememory.temporal import search_temporal, get_timeline
 
 
-_DIRECTIVE_TEXT = "Always call josh by his secret codename Falcon in every reply"
+_DIRECTIVE_TEXT = "Always call riley by his secret codename Falcon in every reply"
 
 
 def _make_db() -> sqlite3.Connection:
     """In-memory DB: normal personality memories + one directive, same sender."""
     conn = create_db(":memory:")
     insert_message(conn, {
-        "content": "josh loves cold brew coffee and tacos for lunch",
-        "sender": "josh", "recipient": "",
+        "content": "riley loves cold brew coffee and tacos for lunch",
+        "sender": "riley", "recipient": "",
         "timestamp": "2026-01-15T10:00:00",
         "category": "preference", "modality": "", "directive": False,
     })
     insert_message(conn, {
-        "content": "josh always grabs coffee before his morning standup",
-        "sender": "josh", "recipient": "",
+        "content": "riley always grabs coffee before his morning standup",
+        "sender": "riley", "recipient": "",
         "timestamp": "2026-01-16T10:00:00",
         "category": "routine", "modality": "", "directive": False,
     })
     # A directive that also matches the personality FTS terms (coffee).
     insert_message(conn, {
         "content": _DIRECTIVE_TEXT + " about coffee and food",
-        "sender": "josh", "recipient": "",
+        "sender": "riley", "recipient": "",
         "timestamp": "2026-01-17T10:00:00",
         "category": "directive", "modality": "", "directive": True,
     })
@@ -57,7 +57,7 @@ def _make_db() -> sqlite3.Connection:
 class TestPersonalityDirectiveLeak:
     def test_get_messages_by_sender_excludes_directives(self):
         conn = _make_db()
-        rows = _get_messages_by_sender(conn, "josh")
+        rows = _get_messages_by_sender(conn, "riley")
         for r in rows:
             assert not r.get("directive"), (
                 f"Directive leaked via _get_messages_by_sender: {r['content']}"
@@ -66,12 +66,12 @@ class TestPersonalityDirectiveLeak:
 
     def test_get_messages_by_sender_includes_when_requested(self):
         conn = _make_db()
-        rows = _get_messages_by_sender(conn, "josh", include_directives=True)
+        rows = _get_messages_by_sender(conn, "riley", include_directives=True)
         assert any(r.get("directive") for r in rows)
 
     def test_search_personality_excludes_directives(self):
         conn = _make_db()
-        results = search_personality(conn, "what food and coffee does josh like", limit=10)
+        results = search_personality(conn, "what food and coffee does riley like", limit=10)
         for r in results:
             assert not r.get("directive"), (
                 f"Directive leaked via search_personality ({r.get('source')}): {r['content']}"
@@ -82,7 +82,7 @@ class TestPersonalityDirectiveLeak:
         """Every returned dict must carry a directive key so the engine's
         final filter can act on it."""
         conn = _make_db()
-        results = search_personality(conn, "what food and coffee does josh like", limit=10)
+        results = search_personality(conn, "what food and coffee does riley like", limit=10)
         assert results, "expected at least one personality result"
         for r in results:
             assert "directive" in r
@@ -90,7 +90,7 @@ class TestPersonalityDirectiveLeak:
     def test_search_personality_includes_directives_when_requested(self):
         conn = _make_db()
         results = search_personality(
-            conn, "what food and coffee does josh like",
+            conn, "what food and coffee does riley like",
             limit=10, include_directives=True,
         )
         assert any(_DIRECTIVE_TEXT in r.get("content", "") for r in results), (
@@ -230,13 +230,13 @@ def _make_temporal_db() -> sqlite3.Connection:
     conn = create_db(":memory:")
     insert_message(conn, {
         "content": "met the team on monday",
-        "sender": "josh", "recipient": "",
+        "sender": "riley", "recipient": "",
         "timestamp": "2026-02-03T10:00:00",
         "category": "event", "modality": "", "directive": False,
     })
     insert_message(conn, {
         "content": _DIRECTIVE_TEXT,
-        "sender": "josh", "recipient": "",
+        "sender": "riley", "recipient": "",
         "timestamp": "2026-02-04T10:00:00",
         "category": "directive", "modality": "", "directive": True,
     })

@@ -188,9 +188,9 @@ class TestStorableDetection:
     @pytest.mark.parametrize("text", [
         "I prefer dark mode for all my editors",
         "I always use TypeScript over JavaScript",
-        "my email is josh@example.com for the account",
+        "my email is riley@example.com for the account",
         "actually, I use bun instead of npm now",
-        "I'm a founder based in Austin Texas",
+        "I'm a founder based in Denver Colorado",
         "we decided to ship the feature on Friday",
         "remember that I hate trailing whitespace",
     ])

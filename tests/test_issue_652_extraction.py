@@ -117,7 +117,7 @@ def test_format_for_extraction_strips_injected_recall():
         Message(
             role="human",
             content=(
-                "actually my name is Josh.\n"
+                "actually my name is Riley.\n"
                 "<truememory-recall>\n"
                 "- User prefers dark mode\n"
                 "- User uses bun over npm\n"
@@ -128,7 +128,7 @@ def test_format_for_extraction_strips_injected_recall():
     formatted = format_for_extraction(messages)
     assert "truememory-recall" not in formatted
     assert "prefers dark mode" not in formatted.lower()
-    assert "Josh" in formatted
+    assert "Riley" in formatted
 
 
 def test_echo_loop_closed_no_new_memories_from_recall():

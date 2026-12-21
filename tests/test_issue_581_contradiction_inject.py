@@ -67,7 +67,7 @@ class TestContradictionSalienceScoring:
         rows = [
             {
                 "id": 4,
-                "memory": "Josh lives in Austin TX and works on AI projects",
+                "memory": "Sam lives in Denver CO and works on AI projects",
                 "source": "supplement",
                 "modality": "",
             },

@@ -55,7 +55,7 @@ class TestHasUpdateMarkers:
         assert _has_update_markers("uses bun instead of npm")
 
     def test_moved_to(self):
-        assert _has_update_markers("moved to Austin from SF")
+        assert _has_update_markers("moved to Denver from SF")
 
     def test_replaced(self):
         assert _has_update_markers("replaced the old router")
@@ -88,7 +88,7 @@ class TestHasUpdateMarkers:
         assert _has_update_markers("vegetarian since January")
 
     def test_as_of(self):
-        assert _has_update_markers("as of March 2026, lives in Austin")
+        assert _has_update_markers("as of March 2026, lives in Denver")
 
     # ── Negative cases: no markers ──
 

@@ -45,13 +45,13 @@ class TestEmailCaptureLayer1:
     """Layer 1: bare email via fullmatch on stripped prompt."""
 
     def test_bare_email(self):
-        assert _capture_email("josh@sauron.network") == "josh@sauron.network"
+        assert _capture_email("sam@example.invalid") == "sam@example.invalid"
 
     def test_bare_email_with_whitespace(self):
-        assert _capture_email("  josh@example.com  ") == "josh@example.com"
+        assert _capture_email("  riley@example.com  ") == "riley@example.com"
 
     def test_bare_cctld(self):
-        assert _capture_email("josh@mail.co.uk") == "josh@mail.co.uk"
+        assert _capture_email("riley@mail.co.uk") == "riley@mail.co.uk"
 
     def test_bare_com_au(self):
         assert _capture_email("user@example.com.au") == "user@example.com.au"
@@ -62,19 +62,19 @@ class TestEmailCaptureLayer2:
     """Layer 2: email + trivial wrapper words in short prompts."""
 
     def test_yeah_email(self):
-        assert _capture_email("yeah josh@sauron.network") == "josh@sauron.network"
+        assert _capture_email("yeah sam@example.invalid") == "sam@example.invalid"
 
     def test_email_please(self):
-        assert _capture_email("josh@example.com please") == "josh@example.com"
+        assert _capture_email("riley@example.com please") == "riley@example.com"
 
     def test_multiple_trivial_words(self):
-        assert _capture_email("hi ok josh@example.com please") == "josh@example.com"
+        assert _capture_email("hi ok riley@example.com please") == "riley@example.com"
 
     def test_punctuation_stripped(self):
-        assert _capture_email("hey, josh@example.com!") == "josh@example.com"
+        assert _capture_email("hey, riley@example.com!") == "riley@example.com"
 
     def test_rejects_non_trivial_word(self):
-        assert _capture_email("deploy josh@example.com") is None
+        assert _capture_email("deploy riley@example.com") is None
 
     def test_rejects_use_imperative(self):
         assert _capture_email("use admin@company.com") is None
@@ -88,25 +88,25 @@ class TestEmailCaptureLayer3:
     """Layer 3: intent phrase matching with injection guard."""
 
     def test_my_email_is(self):
-        assert _capture_email("my email is josh@sauron.network") == "josh@sauron.network"
+        assert _capture_email("my email is sam@example.invalid") == "sam@example.invalid"
 
     def test_email_colon(self):
-        assert _capture_email("email: josh@example.com") == "josh@example.com"
+        assert _capture_email("email: riley@example.com") == "riley@example.com"
 
     def test_my_email_address_is(self):
-        assert _capture_email("My email address is josh@example.com") == "josh@example.com"
+        assert _capture_email("My email address is riley@example.com") == "riley@example.com"
 
     def test_reach_me_at(self):
-        assert _capture_email("reach me at josh@company.com") == "josh@company.com"
+        assert _capture_email("reach me at riley@company.com") == "riley@company.com"
 
     def test_contact_me_at(self):
-        assert _capture_email("contact me at josh@test.org") == "josh@test.org"
+        assert _capture_email("contact me at riley@test.org") == "riley@test.org"
 
     def test_im_at(self):
-        assert _capture_email("I'm at josh@sauron.network") == "josh@sauron.network"
+        assert _capture_email("I'm at sam@example.invalid") == "sam@example.invalid"
 
     def test_i_am_at(self):
-        assert _capture_email("i am at josh@example.com") == "josh@example.com"
+        assert _capture_email("i am at riley@example.com") == "riley@example.com"
 
     def test_injection_guard_blocks_intent_plus_sql(self):
         assert _capture_email("my email is admin@evil.com; DROP TABLE") is None
@@ -170,7 +170,7 @@ class TestEmailRegex:
         assert m is None or "é" not in m.group(0)
 
     @pytest.mark.parametrize("email", [
-        "josh@sauron.network", "user@example.com", "a+b@c.co",
+        "sam@example.invalid", "user@example.com", "a+b@c.co",
     ])
     def test_valid_emails(self, email):
         assert ups._EMAIL_RE.search(email), f"Should match: {email}"

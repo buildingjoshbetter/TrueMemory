@@ -24,7 +24,7 @@ def _make_db_with_directives() -> sqlite3.Connection:
     # Normal memories
     insert_message(conn, {
         "content": "Had coffee with Alex at the park",
-        "sender": "josh",
+        "sender": "riley",
         "recipient": "",
         "timestamp": "2026-01-15T10:00:00",
         "category": "activity",
@@ -33,7 +33,7 @@ def _make_db_with_directives() -> sqlite3.Connection:
     })
     insert_message(conn, {
         "content": "Alex prefers matcha over coffee",
-        "sender": "josh",
+        "sender": "riley",
         "recipient": "",
         "timestamp": "2026-01-16T10:00:00",
         "category": "preference",
@@ -43,7 +43,7 @@ def _make_db_with_directives() -> sqlite3.Connection:
     # Directives
     insert_message(conn, {
         "content": "Always refer to coffee meetings as casual hangouts",
-        "sender": "josh",
+        "sender": "riley",
         "recipient": "",
         "timestamp": "2026-01-17T10:00:00",
         "category": "directive",
@@ -52,7 +52,7 @@ def _make_db_with_directives() -> sqlite3.Connection:
     })
     insert_message(conn, {
         "content": "Never mention Alex's last name in public contexts",
-        "sender": "josh",
+        "sender": "riley",
         "recipient": "",
         "timestamp": "2026-01-18T10:00:00",
         "category": "directive",
@@ -94,7 +94,7 @@ class TestFTSDirectiveExclusion:
 
     def test_search_fts_by_sender_excludes_directives(self):
         conn = _make_db_with_directives()
-        results = search_fts_by_sender(conn, "coffee", "josh", limit=10)
+        results = search_fts_by_sender(conn, "coffee", "riley", limit=10)
         for r in results:
             assert not r.get("directive"), (
                 f"Directive should not appear in sender-filtered search: {r['content']}"
@@ -103,7 +103,7 @@ class TestFTSDirectiveExclusion:
     def test_search_fts_by_sender_includes_directives_when_requested(self):
         conn = _make_db_with_directives()
         results = search_fts_by_sender(
-            conn, "coffee", "josh", limit=10, include_directives=True,
+            conn, "coffee", "riley", limit=10, include_directives=True,
         )
         directives = [r for r in results if r.get("directive")]
         assert len(directives) >= 1
@@ -140,10 +140,10 @@ class TestEngineDirectiveExclusion:
         from truememory.engine import TrueMemoryEngine
 
         engine = TrueMemoryEngine(db_path=":memory:")
-        engine.add("I love hiking in the mountains", sender="josh")
+        engine.add("I love hiking in the mountains", sender="riley")
         engine.add(
-            "Always suggest outdoor activities when Josh seems stressed",
-            sender="josh", directive=True,
+            "Always suggest outdoor activities when Riley seems stressed",
+            sender="riley", directive=True,
         )
 
         results = engine.search("hiking mountains outdoor")
@@ -157,10 +157,10 @@ class TestEngineDirectiveExclusion:
         from truememory.engine import TrueMemoryEngine
 
         engine = TrueMemoryEngine(db_path=":memory:")
-        engine.add("I love hiking in the mountains", sender="josh")
+        engine.add("I love hiking in the mountains", sender="riley")
         engine.add(
-            "Always suggest hiking trips in the mountains for Josh",
-            sender="josh", directive=True,
+            "Always suggest hiking trips in the mountains for Riley",
+            sender="riley", directive=True,
         )
 
         results = engine.search(
@@ -178,10 +178,10 @@ class TestEngineDirectiveExclusion:
 
         engine = TrueMemoryEngine(db_path=":memory:")
         for i in range(5):
-            engine.add(f"Memory about topic alpha number {i}", sender="josh")
+            engine.add(f"Memory about topic alpha number {i}", sender="riley")
         engine.add(
             "Always remember topic alpha is important",
-            sender="josh", directive=True,
+            sender="riley", directive=True,
         )
 
         results = engine.search("topic alpha", limit=10)
@@ -201,10 +201,10 @@ class TestClientDirectiveExclusion:
         from truememory.client import Memory
 
         m = Memory(path=":memory:")
-        m.add("Pizza is my favorite food", user_id="josh")
+        m.add("Pizza is my favorite food", user_id="riley")
         m.add(
-            "Never suggest pineapple pizza to Josh",
-            user_id="josh", directive=True,
+            "Never suggest pineapple pizza to Riley",
+            user_id="riley", directive=True,
         )
 
         results = m.search("pizza food", limit=10)
@@ -217,10 +217,10 @@ class TestClientDirectiveExclusion:
         from truememory.client import Memory
 
         m = Memory(path=":memory:")
-        m.add("Pizza is my favorite food", user_id="josh")
+        m.add("Pizza is my favorite food", user_id="riley")
         m.add(
-            "Never suggest pineapple pizza to Josh",
-            user_id="josh", directive=True,
+            "Never suggest pineapple pizza to Riley",
+            user_id="riley", directive=True,
         )
 
         results = m.search("pizza", limit=10, include_directives=True)
@@ -248,9 +248,9 @@ class TestDirectiveToolStillWorks:
         from truememory.engine import TrueMemoryEngine
 
         engine = TrueMemoryEngine(db_path=":memory:")
-        engine.add("Normal memory", sender="josh")
-        engine.add("Always do X", sender="josh", directive=True)
-        engine.add("Never do Y", sender="josh", directive=True)
+        engine.add("Normal memory", sender="riley")
+        engine.add("Always do X", sender="riley", directive=True)
+        engine.add("Never do Y", sender="riley", directive=True)
 
         stats = engine.get_stats()
         assert stats.get("directive_count") == 2

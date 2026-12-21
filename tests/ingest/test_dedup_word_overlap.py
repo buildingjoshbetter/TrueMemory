@@ -54,8 +54,8 @@ def test_rephrased_variant_four_detected():
 def test_genuinely_different_facts_not_blocked():
     """Facts about different topics should not be deduplicated."""
     result = _heuristic_dedup(
-        "Josh prefers dark mode",
-        "Josh lives in San Francisco",
+        "Riley prefers dark mode",
+        "Riley lives in San Francisco",
         existing_id=42,
         similarity=0.20,
     )
