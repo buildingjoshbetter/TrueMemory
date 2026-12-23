@@ -1031,12 +1031,17 @@ def _search_operation(*, reranker_id: str | None = None) -> Iterator[tuple[Memor
 
 
 def _parallel_search(queries, user_id, internal_limit, llm_fn, output_limit, *,
-                     memory: Memory | None = None, operation: ServingOperation | None = None):
-    """Run multiple agentic searches in parallel, merge and deduplicate."""
+                     memory: Memory | None = None, operation: ServingOperation | None = None,
+                     failures: list[dict] | None = None):
+    """Run multiple agentic searches in parallel, merge and deduplicate.
+
+    A query that raises is appended to ``failures`` as ``{"query", "error"}``
+    so callers can report it instead of returning a silently short result.
+    """
     if operation is None:
         with _search_operation() as (memory, operation):
             return _parallel_search(queries, user_id, internal_limit, llm_fn, output_limit,
-                                    memory=memory, operation=operation)
+                                    memory=memory, operation=operation, failures=failures)
     if memory is None:
         raise ValueError("Parallel serving requires its admitted Memory instance")
     db_path = memory._engine.db_path
@@ -1065,9 +1070,12 @@ def _parallel_search(queries, user_id, internal_limit, llm_fn, output_limit, *,
                 child = operation.fork_child()
                 reservations.append(child)
                 futures.append(pool.submit(_run_query, q, child))
-            for f in futures:
+            # No per-query timeout: leaving the executor joins every query
+            # anyway, so a timeout only discarded results that then finished
+            # (issue #841). CPU reranking can need minutes per query.
+            for q, f in zip(queries, futures):
                 try:
-                    for r in f.result(timeout=60):
+                    for r in f.result():
                         rid = r.get("id")
                         if rid not in seen_ids:
                             merged.append(r)
@@ -1075,7 +1083,9 @@ def _parallel_search(queries, user_id, internal_limit, llm_fn, output_limit, *,
                 except Exception as e:
                     from truememory.tier_switch.runtime import raise_if_serving_rejection
                     raise_if_serving_rejection(e)
-                    log.debug("parallel search query failed: %s", e)
+                    log.warning("parallel search query failed: %s", type(e).__name__)
+                    if failures is not None:
+                        failures.append({"query": q, "error": f"{type(e).__name__}: {str(e)[:200]}"})
     finally:
         # Executor shutdown has joined running children before releasing any
         # reservation whose task was never submitted or admitted.
@@ -1202,6 +1212,10 @@ def truememory_search(
         queries: Optional list of queries (preferred over pipe-separated string).
         include_temporal_resolution: Return an envelope with results and date/landmark
             diagnostics, including when no memories match. Default returns a list.
+
+    With several queries, a query that fails is listed under ``failed_queries``
+    (the response is then an object with ``results``), and the tool returns an
+    error when every query fails, so a failure is never mistaken for no matches.
     """
     MAX_QUERY_LENGTH = 2000
     if queries:
@@ -1230,11 +1244,18 @@ def truememory_search(
                         m.resolve_temporal_query(query_list[0], user_id=uid)} if include_temporal_resolution else results[:limit]
             return json.dumps(response, indent=2)
 
+        failures: list[dict] = []
         results = _parallel_search(query_list, uid, _SEARCH_INTERNAL_LIMIT, llm_fn, limit,
-                                   memory=m, operation=operation)
+                                   memory=m, operation=operation, failures=failures)
+        if failures and len(failures) == len(query_list):
+            raise RuntimeError(f"All {len(query_list)} search queries failed: "
+                               + "; ".join(f"{f['query'][:80]!r}: {f['error']}" for f in failures))
         response = {"results": results, "temporal_resolutions": [
             {"query": q, "resolution": m.resolve_temporal_query(q, user_id=uid)} for q in query_list
         ]} if include_temporal_resolution else results
+        if failures:
+            response = response if include_temporal_resolution else {"results": results}
+            response["failed_queries"] = failures
         return json.dumps(response, indent=2)
 
 
@@ -1262,6 +1283,10 @@ def truememory_search_deep(
         queries: Optional list of queries (preferred over pipe-separated string).
         include_temporal_resolution: Return an envelope with results and date/landmark
             diagnostics, including when no memories match. Default returns a list.
+
+    With several queries, a query that fails is listed under ``failed_queries``
+    (the response is then an object with ``results``), and the tool returns an
+    error when every query fails, so a failure is never mistaken for no matches.
     """
     MAX_QUERY_LENGTH = 2000
     if queries:
@@ -1290,11 +1315,18 @@ def truememory_search_deep(
                         m.resolve_temporal_query(query_list[0], user_id=uid)} if include_temporal_resolution else results[:limit]
             return json.dumps(response, indent=2)
 
+        failures: list[dict] = []
         results = _parallel_search(query_list, uid, _DEEP_INTERNAL_LIMIT, llm_fn, limit,
-                                   memory=m, operation=operation)
+                                   memory=m, operation=operation, failures=failures)
+        if failures and len(failures) == len(query_list):
+            raise RuntimeError(f"All {len(query_list)} search queries failed: "
+                               + "; ".join(f"{f['query'][:80]!r}: {f['error']}" for f in failures))
         response = {"results": results, "temporal_resolutions": [
             {"query": q, "resolution": m.resolve_temporal_query(q, user_id=uid)} for q in query_list
         ]} if include_temporal_resolution else results
+        if failures:
+            response = response if include_temporal_resolution else {"results": results}
+            response["failed_queries"] = failures
         return json.dumps(response, indent=2)
 
 
