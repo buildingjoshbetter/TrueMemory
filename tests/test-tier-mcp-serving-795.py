@@ -271,7 +271,9 @@ class TestMCPServing(unittest.TestCase):
 
     def test_failed_child_constructor_releases_unused_reservation(self) -> None:
         self.construction_failure = True
-        self.assertEqual(json.loads(self.ns["truememory_search"]("first | second")), [])
+        # Issue #841: every query failing is an error, not an empty result.
+        with self.assertRaisesRegex(RuntimeError, "All 2 search queries failed"):
+            self.ns["truememory_search"]("first | second")
         self.assertEqual(sum(e[0] == "reserve" for e in self.events), 2)
         self.assert_drained()
 
